@@ -1,0 +1,42 @@
+steps:
+# Step 1: Build the Docker image from your Flask app
+# Change 'demo-flask-app' if you want a different image name
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['build', '-t', 'us-central1-docker.pkg.dev/ml-ops-first-project-ci-cd/python-apps/demo-flask-app:${COMMIT_SHA}', '.']
+
+# Step 2: Push the image to Artifact Registry
+# Make sure 'python-apps' is your Artifact Registry repo name
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/ml-ops-first-project-ci-cd/python-apps/demo-flask-app:${COMMIT_SHA}']
+
+# Step 3: Run tests inside the built image
+# This ensures the image is production-ready before deployment
+- name: 'us-central1-docker.pkg.dev/ml-ops-first-project-ci-cd/python-apps/demo-flask-app:${COMMIT_SHA}'
+  entrypoint: 'bash'
+  args:
+    - '-c'
+    - 'python -m pytest'
+
+# Step 4: Deploy the image to Cloud Run
+# Change 'py-bq-load' to your desired Cloud Run service name
+# Make sure the region matches your Cloud Run setup (e.g., 'us-central1')
+- name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+  entrypoint: gcloud
+  args:
+    - 'run'
+    - 'deploy'
+    - 'py-bq-load'
+    - '--image'
+    - 'us-central1-docker.pkg.dev/ml-ops-first-project-ci-cd/python-apps/demo-flask-app:${COMMIT_SHA}'
+    - '--region'
+    - 'us-central1'
+    - '--allow-unauthenticated'
+
+# Declare the image that was built and pushed
+# This helps Cloud Build track and log the image
+images:
+- 'us-central1-docker.pkg.dev/ml-ops-first-project-ci-cd/python-apps/demo-flask-app:${COMMIT_SHA}'
+
+# Optional: Send logs only to Cloud Logging (not to terminal)
+options:
+  logging: CLOUD_LOGGING_ONLY
